@@ -9,10 +9,8 @@ import {
   Globe,
   Layers,
   BrainCircuit,
-  Workflow,
   Gauge,
   BarChart3,
-  ShieldCheck,
   ShieldAlert,
   Github,
 } from "../../icons";
@@ -21,15 +19,13 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import { BASE } from "../../api";
 import ErrorBoundary from "../ErrorBoundary";
+import SpotlightCard from "./react-bits/SpotlightCard";
+import { HeroAurora, BgImage } from "./LandingBackdrop";
 import "./LandingPage.css";
 
 // HealthCard pulls three.js via HealthGauge3D — keep it out of the
 // landing entry chunk.
 const HealthCard = lazy(() => import("./HealthCard"));
-
-// three.js stays out of the landing bundle until the hero mounts.
-const SceneManager = lazy(() => import("../scene/SceneManager"));
-const LandingScene = lazy(() => import("../scene/LandingScene"));
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -40,63 +36,57 @@ gsap.registerPlugin(ScrollTrigger);
 const FEATURES = [
   {
     Icon: Zap,
-    title: "6 AI Agents in Parallel",
-    desc: "Architecture mapper, API surface analyzer, security auditor, dependency tracker, code quality scorer, and documentation reviewer — all running simultaneously.",
+    title: "9 AI Agents in Parallel",
+    desc: "Architecture, API docs, security, CVEs, git history, Solidity, code audit, summary and RAG indexing — a LangGraph DAG fans out and they all run at once.",
     span: "xl",
     visual: "agents",
   },
   {
     Icon: Shield,
-    title: "Security & CVE Scanning",
-    desc: "Automatic CVE matching against every dependency. Exploit scenario generation, CVSS scoring, and one-click crisis simulation.",
+    title: "Security Auditor",
+    desc: "semgrep SAST findings triaged by an LLM and ranked Critical to Low, each with an exploit scenario and a fix.",
+    span: "sm",
+  },
+  {
+    Icon: ShieldAlert,
+    title: "CVE Scanner",
+    desc: "Checks lockfiles against OSV.dev across PyPI, npm, Cargo, Go, Ruby and PHP. Parsers run in Rust.",
     span: "sm",
   },
   {
     Icon: Layers,
-    title: "Architecture Visualization",
-    desc: "Auto-generated dependency graphs, module boundaries, and call chains. Understand data flow at a glance.",
-    span: "sm",
-  },
-  {
-    Icon: FileCode2,
-    title: "Deep Code Understanding",
-    desc: "Goes beyond syntax. Understands business logic, design patterns, architectural decisions, and tech debt hotspots.",
-    span: "sm",
-  },
-  {
-    Icon: Globe,
-    title: "GitHub URL Analysis",
-    desc: "Paste any public GitHub URL. GitMind clones, parses, and produces a senior-engineer-level report in under 60 seconds.",
-    span: "sm",
-  },
-  {
-    Icon: ShieldCheck,
-    title: "Zero Setup Required",
-    desc: "No config files, no SDK, no boilerplate. Point at a repo and get results. Works with any language or framework.",
+    title: "Architecture Diagram",
+    desc: "A component graph built from 24K tokens of context. Pan, zoom and go fullscreen.",
     span: "sm",
   },
   {
     Icon: BrainCircuit,
-    title: "AI-Powered Insights",
-    desc: "Reasons about your code like a senior engineer — suggesting refactors, flagging anti-patterns, predicting failure points.",
+    title: "Chat With the Codebase",
+    desc: "Hybrid search (ChromaDB + BM25), cross-encoder reranking and streaming answers with source badges — ask anything about the repo.",
     span: "lg",
   },
   {
-    Icon: Workflow,
-    title: "Dependency Risk Mapping",
-    desc: "Maps the full dependency tree and highlights vulnerable, outdated, or abandoned packages.",
+    Icon: FileCode2,
+    title: "Solidity Audit",
+    desc: "solang-parser extracts the AST, then an LLM triages reentrancy, access control and oracle manipulation.",
+    span: "sm",
+  },
+  {
+    Icon: Github,
+    title: "PR Review & Auto-Fix",
+    desc: "Paste a PR URL for file:line issues and a merge-risk verdict, then generate a fix and open the PR in one click.",
     span: "sm",
   },
   {
     Icon: Gauge,
-    title: "Performance Profiling",
-    desc: "Identifies hot paths, N+1 queries, unnecessary re-renders, and memory leaks ranked by impact.",
+    title: "Crisis Mode",
+    desc: "CEO, Legal and Engineering agents debate a live incident. A reporter publishes if the team is too slow.",
     span: "lg",
   },
 ];
 
 const STATS = [
-  { value: "6", label: "AI Agents", Icon: Zap },
+  { value: "9", label: "AI Agents", Icon: Zap },
   { value: "<60s", label: "Full Analysis", Icon: BarChart3 },
   { value: "30+", label: "Languages", Icon: Globe },
   { value: "0", label: "Config Required", Icon: Lock },
@@ -205,6 +195,12 @@ function FeatureCard({ Icon, title, desc, span, children, delay }) {
       className={`lp-feature-card lp-feature-card--${span}`}
       style={{ "--reveal-delay": `${delay}s` }}
     >
+      <SpotlightCard
+        className="lp-feature-spot"
+        spotlightColor="var(--accent)"
+        intensity={0.22}
+        spotlightSize={220}
+      />
       <div className="lp-feature-icon">
         <Icon size={span === "lg" || span === "xl" ? 22 : 20} />
       </div>
@@ -216,10 +212,20 @@ function FeatureCard({ Icon, title, desc, span, children, delay }) {
 }
 
 /* ── Mini agent pipeline (flagship tile) ─────────────────────── */
-/* Decorative echo of the hero radar: six agents sweeping in
+/* Decorative echo of the hero radar: nine agents sweeping in
    parallel, animated via transform/opacity only. */
 function AgentPipeline() {
-  const agents = ["SCAN", "SEC", "CVE", "ARCH", "DOCS", "GIT"];
+  const agents = [
+    "ARCH",
+    "API",
+    "SEC",
+    "CVE",
+    "GIT",
+    "SOL",
+    "CODE",
+    "RAG",
+    "SUM",
+  ];
   return (
     <div className="lp-bento-agents" aria-hidden="true">
       {agents.map((code, i) => (
@@ -569,35 +575,13 @@ export default function LandingPage({ onLoad, onAnalyzeUrl }) {
 
       {/* ── Hero ─────────────────────────────────────────────── */}
       <section className="lp-hero" ref={heroRef}>
-        {/* WebGL context creation can fail (hardware accel disabled,
-            restrictive sandboxes, some corporate/privacy policies) — without
-            this boundary that throw propagates uncaught through React's
-            render pass and unmounts the ENTIRE landing page (nav, headline,
-            CTA, everything), not just this decorative background. The
-            dashboard route's equivalent scene already has this; this one
-            didn't. `fallback={null}` since a missing decorative background
-            should be invisible, not an error card floating in the hero. */}
+        <BgImage name="graph-a" className="lp-bg--hero" />
+        {/* Aurora replaces the old three.js hero scene so the page runs a
+            single, much lighter WebGL context. Skipped entirely for
+            reduced-motion users (the static graph image stays). The
+            boundary keeps a failed WebGL context from unmounting the page. */}
         <ErrorBoundary fallback={null}>
-          <Suspense fallback={null}>
-            <SceneManager
-              style={{
-                position: "absolute",
-                inset: 0,
-                zIndex: 0,
-                pointerEvents: "none",
-              }}
-            >
-              {({ sceneRef, subscribe, prefersReduced }) => (
-                <Suspense fallback={null}>
-                  <LandingScene
-                    sceneRef={sceneRef}
-                    subscribe={subscribe}
-                    prefersReduced={prefersReduced}
-                  />
-                </Suspense>
-              )}
-            </SceneManager>
-          </Suspense>
+          {!reducedMotion && <HeroAurora />}
         </ErrorBoundary>
         <div
           className="lp-hero-inner"
@@ -619,7 +603,7 @@ export default function LandingPage({ onLoad, onAnalyzeUrl }) {
             </h1>
             <p className="lp-hero-sub">
               Analyze repositories for vulnerabilities, architecture patterns,
-              and code quality — powered by 6 AI agents working in parallel.
+              and code quality — powered by 9 AI agents working in parallel.
             </p>
             <HeroForm
               onLoad={onLoad}
@@ -662,6 +646,7 @@ export default function LandingPage({ onLoad, onAnalyzeUrl }) {
 
       {/* ── Features ─────────────────────────────────────────── */}
       <section id="features" className="lp-features" ref={featuresRef}>
+        <BgImage name="graph-b" className="lp-bg--features" />
         <div className="lp-section-inner">
           <div className="lp-section-header">
             <div>
@@ -670,7 +655,7 @@ export default function LandingPage({ onLoad, onAnalyzeUrl }) {
                 Everything you need to ship safer
               </h2>
               <p className="lp-section-sub">
-                Six agents working in parallel to analyze every dimension of
+                Nine agents working in parallel to analyze every dimension of
                 your repository.
               </p>
             </div>
@@ -728,6 +713,7 @@ export default function LandingPage({ onLoad, onAnalyzeUrl }) {
 
       {/* ── How It Works ─────────────────────────────────────── */}
       <section id="how-it-works" className="lp-how" ref={howRef}>
+        <BgImage name="graph-a" className="lp-bg--how" />
         <div className="lp-section-inner">
           <div className="lp-section-header">
             <div>
@@ -747,7 +733,7 @@ export default function LandingPage({ onLoad, onAnalyzeUrl }) {
             <HowStep
               step="02"
               title="AI analyzes"
-              desc="Six agents scan security, architecture, docs, CVEs, and code quality in parallel."
+              desc="Nine agents scan security, architecture, API docs, CVEs, git history, Solidity and code quality in parallel."
               delay={0.12}
             />
             <HowStep
