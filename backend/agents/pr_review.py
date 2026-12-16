@@ -129,6 +129,7 @@ def run_pr_review(pr_url: str, token: str | None = None) -> dict:
         + f"\nDiff:\n{pr['diff']}"
     )
 
+    reviewed = True
     try:
         review_data = run_dspy_cached(
             _predictor,
@@ -145,6 +146,7 @@ def run_pr_review(pr_url: str, token: str | None = None) -> dict:
             pr["pr_num"],
             exc,
         )
+        reviewed = False
         review_data = {
             "summary": "Automatic review could not be generated — please review the diff manually.",
             "issues": [],
@@ -152,7 +154,7 @@ def run_pr_review(pr_url: str, token: str | None = None) -> dict:
             "verdict_justification": "The automated review failed; human review required.",
         }
 
-    review = _render_review(review_data)
+    review = _render_review(review_data, reviewed=reviewed)
     logger.info("PR review complete for %s/%s#%s", pr["owner"], pr["repo"], pr["pr_num"])
 
     return {
@@ -165,10 +167,11 @@ def run_pr_review(pr_url: str, token: str | None = None) -> dict:
         "deletions": pr["deletions"],
         "changed_files": pr["changed_files"],
         "review": review,
+        "reviewed": reviewed,
     }
 
 
-def _render_review(r: dict) -> str:
+def _render_review(r: dict, *, reviewed: bool = True) -> str:
     """Render the typed review back into the exact markdown contract the frontend parses."""
     lines = ["## Summary", (r.get("summary") or "").strip(), "", "## Issues"]
 
@@ -183,7 +186,7 @@ def _render_review(r: dict) -> str:
             loc = f"{file}:{line}" if line else file
             lines.append(f"{loc} — [{sev}] {title} — {explanation}")
     else:
-        lines.append("No significant issues found.")
+        lines.append("No significant issues found." if reviewed else "Not reviewed.")
 
     verdict = (r.get("verdict") or "NEEDS DISCUSSION").strip().upper()
     justification = (r.get("verdict_justification") or "").strip()

@@ -437,6 +437,8 @@ def test_pr_review_falls_back_to_degraded_review():
 
     assert result["review"].startswith("## Summary")
     assert "could not be generated" in result["review"]
+    assert "No significant issues" not in result["review"]
+    assert result["reviewed"] is False
 
 
 def test_architecture_falls_back_to_incomplete_diagram():
